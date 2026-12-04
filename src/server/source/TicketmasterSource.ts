@@ -2,10 +2,12 @@ import { Context, Effect, Layer } from "effect"
 import { HttpClient } from "effect/http"
 import { encodeGeohash } from "../../domain/geohash.ts"
 import { nameVariants } from "../../domain/normalize.ts"
+import { localTimeFromIso, zonedDateTimeToIso } from "../../domain/zoned.ts"
 import { env, hasTicketmaster } from "../config.ts"
 import { SourceError } from "../errors.ts"
 import { DemoSource } from "./DemoSource.ts"
 import type { ScanInput, SourceCandidate, SourceEvent } from "./ConcertSource.ts"
+import { monthBuckets } from "../time.ts"
 import { ConcertSource } from "./ConcertSource.ts"
 
 const BASE = "https://app.ticketmaster.com/discovery/v2"
@@ -115,9 +117,13 @@ export const parseTicketmasterEvent = (event: TicketmasterEvent): SourceEvent | 
   const localTime =
     typeof localTimeRaw === "string" && localTimeRaw.length >= 5
       ? localTimeRaw.slice(0, 5)
-      : null
+      : start.dateTime === undefined
+        ? null
+        : localTimeFromIso(start.dateTime)
 
-  const startAt = start.dateTime ?? `${start.localDate}T${localTime ?? "20:00"}:00Z`
+  const startAt =
+    start.dateTime ??
+    zonedDateTimeToIso(start.localDate, localTime ?? "20:00", event.dates?.timezone ?? "Europe/Berlin")
   const headliner = attractions[0]?.attractionId ?? normalizeVenue(event.name)
 
   return {
@@ -146,12 +152,14 @@ export class TicketmasterSource extends Context.Service<
     readonly scan: (input: ScanInput) => Effect.Effect<ReadonlyArray<SourceEvent>, SourceError>
     readonly candidates: (artistName: string) => Effect.Effect<ReadonlyArray<SourceCandidate>, SourceError>
     readonly validate: (attractionId: string) => Effect.Effect<boolean, SourceError>
+    readonly rateLimitAvailable: () => number | null
   }
 >()("concert-list/TicketmasterSource") {
   static readonly layer = Layer.effect(
     TicketmasterSource,
     Effect.gen(function* () {
       const http = yield* HttpClient.HttpClient
+      let rateLimitAvailable: number | null = null
 
       const getJson = <T>(
         path: string,
@@ -162,6 +170,11 @@ export class TicketmasterSource extends Context.Service<
           const response = yield* http
             .get(`${BASE}${path}`, { urlParams: params })
             .pipe(Effect.mapError((cause) => new SourceError(`Ticketmaster request failed: ${String(cause)}`)))
+          const header = response.headers["rate-limit-available"]
+          if (header !== undefined) {
+            const parsed = Number(header)
+            if (Number.isFinite(parsed)) rateLimitAvailable = parsed
+          }
           if (response.status === 429) {
             if (attempt >= 2) {
               return yield* Effect.fail(new SourceError("Ticketmaster rate limit persisted", 429))
@@ -182,41 +195,70 @@ export class TicketmasterSource extends Context.Service<
           return json as T
         })
 
-      const scanWindow = (input: ScanInput) =>
+      const dedupeEvents = (events: ReadonlyArray<SourceEvent>) => {
+        const unique = new Map<string, SourceEvent>()
+        for (const event of events) unique.set(event.sourceEventId, event)
+        return [...unique.values()]
+      }
+
+      const fetchPage = (input: ScanInput, page: number) =>
+        getJson<EventsPage>("/events.json", {
+          apikey: env.ticketmasterApiKey,
+          geoPoint: encodeGeohash(input.center.latitude, input.center.longitude),
+          radius: input.radiusKm,
+          unit: "km",
+          classificationName: "music",
+          startDateTime: `${input.from}T00:00:00Z`,
+          endDateTime: `${input.to}T23:59:59Z`,
+          size: PAGE_SIZE,
+          page,
+          sort: "date,asc",
+        })
+
+      const scanWindow = (
+        input: ScanInput,
+        allowSplit = true,
+      ): Effect.Effect<ReadonlyArray<SourceEvent>, SourceError> =>
         Effect.gen(function* () {
-          const events: SourceEvent[] = []
-          let page = 0
-          let totalPages = 1
-          do {
-            const body = yield* getJson<EventsPage>("/events.json", {
-              apikey: env.ticketmasterApiKey,
-              geoPoint: encodeGeohash(input.center.latitude, input.center.longitude),
-              radius: input.radiusKm,
-              unit: "km",
-              classificationName: "music",
-              startDateTime: `${input.from}T00:00:00Z`,
-              endDateTime: `${input.to}T23:59:59Z`,
-              size: PAGE_SIZE,
-              page,
-              sort: "date,asc",
-            })
-            if (page === 0 && (body.page?.totalElements ?? 0) > 1000) {
+          const first = yield* fetchPage(input, 0)
+          const totalElements = first.page?.totalElements ?? 0
+
+          if (allowSplit && totalElements > 1000) {
+            const buckets = monthBuckets(input.from, input.to)
+            if (buckets.length <= 1) {
               return yield* Effect.fail(
-                new SourceError("Ticketmaster returned more than 1,000 events; narrow the window"),
+                new SourceError("More than 1,000 Ticketmaster events in a single month; narrow the area"),
               )
             }
+            const chunks: SourceEvent[] = []
+            for (const bucket of buckets) {
+              const part = yield* scanWindow({ ...input, ...bucket }, false)
+              chunks.push(...part)
+            }
+            return dedupeEvents(chunks)
+          }
+
+          if (!allowSplit && totalElements > 1000) {
+            return yield* Effect.fail(
+              new SourceError("More than 1,000 Ticketmaster events in one month; narrow the area"),
+            )
+          }
+
+          const events: SourceEvent[] = []
+          let body = first
+          let page = 0
+          const totalPages = body.page?.totalPages ?? 1
+          while (page < totalPages && page < MAX_PAGES) {
             for (const raw of body._embedded?.events ?? []) {
               const parsed = parseTicketmasterEvent(raw)
               if (parsed !== null) events.push(parsed)
             }
-            totalPages = body.page?.totalPages ?? 1
             page += 1
-            if (page < totalPages) yield* Effect.sleep("500 millis")
-          } while (page < totalPages && page < MAX_PAGES)
-
-          const unique = new Map<string, SourceEvent>()
-          for (const event of events) unique.set(event.sourceEventId, event)
-          return [...unique.values()]
+            if (page >= totalPages || page >= MAX_PAGES) break
+            yield* Effect.sleep("500 millis")
+            body = yield* fetchPage(input, page)
+          }
+          return dedupeEvents(events)
         })
 
       const scan = (input: ScanInput) =>
@@ -260,7 +302,12 @@ export class TicketmasterSource extends Context.Service<
           return response.status >= 200 && response.status < 300
         })
 
-      return TicketmasterSource.of({ scan, candidates, validate })
+      return TicketmasterSource.of({
+        scan,
+        candidates,
+        validate,
+        rateLimitAvailable: () => rateLimitAvailable,
+      })
     }),
   )
 }
@@ -276,6 +323,7 @@ export const makeConcertSourceLayer = Layer.effect(
         scanArea: demo.scan,
         findCandidates: demo.candidates,
         validateAttraction: demo.validate,
+        rateLimitAvailable: demo.rateLimitAvailable,
       })
     }
     const ticketmaster = yield* TicketmasterSource
@@ -285,6 +333,7 @@ export const makeConcertSourceLayer = Layer.effect(
       scanArea: ticketmaster.scan,
       findCandidates: ticketmaster.candidates,
       validateAttraction: ticketmaster.validate,
+      rateLimitAvailable: ticketmaster.rateLimitAvailable,
     })
   }),
 ).pipe(Layer.provide(Layer.mergeAll(DemoSource.layer, TicketmasterSource.layer)))

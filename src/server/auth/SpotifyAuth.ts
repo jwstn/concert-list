@@ -1,4 +1,5 @@
 import { createHash, randomBytes } from "node:crypto"
+import { renameSync } from "node:fs"
 import { mkdir, readFile, rename, unlink, writeFile } from "node:fs/promises"
 import { dirname } from "node:path"
 import { Context, Effect, Layer } from "effect"
@@ -65,6 +66,11 @@ export class SpotifyAuth extends Context.Service<
               ? parsed
               : null
           } catch {
+            try {
+              renameSync(env.authPath, `${env.authPath}.corrupt-${new Date().toISOString().replace(/[:.]/g, "-")}`)
+            } catch {
+              // Nothing to back up.
+            }
             return null
           }
         }),
@@ -203,7 +209,7 @@ export class SpotifyAuth extends Context.Service<
       })
 
       const getAccessToken = Effect.gen(function* () {
-        if (access !== null && access.expiresAt - Date.now() > 60_000) return access.token
+        if (access !== null && access.expiresAt - Date.now() > 10 * 60_000) return access.token
         return yield* refreshAccessToken
       })
 
@@ -213,7 +219,7 @@ export class SpotifyAuth extends Context.Service<
         return {
           authenticated: auth !== null,
           needsReauth,
-          expiresAt: null,
+          expiresAt: access === null ? null : new Date(access.expiresAt).toISOString(),
           scope: auth?.scope ?? null,
           clientConfigured: env.spotifyClientId.trim() !== "",
         }

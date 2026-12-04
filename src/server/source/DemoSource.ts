@@ -1,5 +1,6 @@
 import { Context, Effect, Layer } from "effect"
 import { normalizeName } from "../../domain/normalize.ts"
+import { zonedDateTimeToIso } from "../../domain/zoned.ts"
 import { SourceError } from "../errors.ts"
 import type { ScanInput, SourceCandidate, SourceEvent } from "./ConcertSource.ts"
 
@@ -183,7 +184,7 @@ const buildEvents = (input: ScanInput): ReadonlyArray<SourceEvent> =>
       return {
         sourceEventId: `demo-${show.attractionId}-${show.daysFromNow}`,
         title: show.title,
-        startAt: `${localDate}T${show.time}:00+01:00`,
+        startAt: zonedDateTimeToIso(localDate, show.time),
         localDate,
         localTime: show.time,
         timezone: "Europe/Berlin",
@@ -216,6 +217,7 @@ export class DemoSource extends Context.Service<
     readonly scan: (input: ScanInput) => Effect.Effect<ReadonlyArray<SourceEvent>, SourceError>
     readonly candidates: (artistName: string) => Effect.Effect<ReadonlyArray<SourceCandidate>, SourceError>
     readonly validate: (attractionId: string) => Effect.Effect<boolean, SourceError>
+    readonly rateLimitAvailable: () => number | null
   }
 >()("concert-list/DemoSource") {
   static readonly layer = Layer.succeed(
@@ -235,6 +237,7 @@ export class DemoSource extends Context.Service<
       },
       validate: (attractionId) =>
         Effect.succeed([...candidateNames.values()].some((entry) => entry.attractionId === attractionId)),
+      rateLimitAvailable: () => null,
     }),
   )
 }

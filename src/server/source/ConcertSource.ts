@@ -43,6 +43,7 @@ export interface ConcertSourceShape {
   readonly scanArea: (input: ScanInput) => import("effect").Effect.Effect<ReadonlyArray<SourceEvent>, SourceError>
   readonly findCandidates: (artistName: string) => import("effect").Effect.Effect<ReadonlyArray<SourceCandidate>, SourceError>
   readonly validateAttraction: (attractionId: string) => import("effect").Effect.Effect<boolean, SourceError>
+  readonly rateLimitAvailable: () => number | null
 }
 
 export class ConcertSource extends Context.Service<ConcertSource, ConcertSourceShape>()(

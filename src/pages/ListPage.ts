@@ -15,6 +15,7 @@ export const ListMessage = UiSchema.TaggedEnum({
   ToggledCancelled: { includeCancelled: Schema.Boolean },
   LoadedRadius: { radiusKm: Schema.Number },
   PressedRefresh: {},
+  ResetFilters: {},
   Refreshed: {},
   RefreshFailed: { message: Schema.String },
 })
@@ -87,6 +88,14 @@ export const ListPageNoDeps = Html.component({
     LoadedRadius: ($, { radiusKm }) =>
       $.model.radiusInitialized ? $.model : $.evolve({ maxDistanceKm: radiusKm, radiusInitialized: true }),
     PressedRefresh: ($) => $.run(RefreshShows.make()),
+    ResetFilters: ($) =>
+      $.evolve({
+        months: 12,
+        maxDistanceKm: defaultSettings().radiusKm,
+        search: "",
+        includeFestivals: true,
+        includeCancelled: false,
+      }),
     Refreshed: ($) => $.model,
     RefreshFailed: ($) => $.model,
   },
@@ -148,7 +157,14 @@ export const ListPageNoDeps = Html.component({
       ),
       AsyncResult.match(h.queries.shows, {
         onInitial: ({ waiting }) =>
-          h.p.class("state").children(waiting ? "Updating shows…" : "Loading shows…"),
+          h.div.children(
+            h.p.class("state").children(waiting ? "Updating shows…" : "Loading shows…"),
+            ...[1, 2, 3].map((index) =>
+              h.div.class("skeleton").key(String(index)).children(
+                h.span.class("skeleton-line"), h.span.class("skeleton-line short"),
+              ),
+            ),
+          ),
         onFailure: () =>
           h.div.class("state error").attr("role", "alert").children(
             h.p("Could not load shows. Check the API process and the data source."),
@@ -161,15 +177,24 @@ export const ListPageNoDeps = Html.component({
             ),
             groups.length === 0
               ? h.div.class("state empty").children(
-                  h.p(
-                    value.meta.pendingReviews > 0
-                      ? "No shows yet. Some artists still need review."
-                      : `No shows coming up near ${value.meta.cityName} within ${value.meta.radiusKm} km.`,
-                  ),
-                  value.meta.pendingReviews > 0 &&
-                    h.a.class("button-link").attr("href", "/review").children(
-                      `Review ${value.meta.pendingReviews} artist${value.meta.pendingReviews === 1 ? "" : "s"}`,
-                    ),
+                  value.meta.librarySyncedAt === null
+                    ? h.div.children(
+                        h.p("Connect Spotify to build your artist list."),
+                        h.a.class("button-link").attr("href", "/auth/login").children("Log in with Spotify"),
+                      )
+                    : value.meta.pendingReviews > 0 || value.meta.unmatchedArtists > 0
+                      ? h.div.children(
+                          h.p(
+                            `${value.meta.pendingReviews} artist${value.meta.pendingReviews === 1 ? "" : "s"} need review and ${value.meta.unmatchedArtists} are unmatched.`,
+                          ),
+                          h.a.class("button-link").attr("href", "/review").children("Open review"),
+                        )
+                      : h.div.children(
+                          h.p(
+                            `No shows coming up near ${value.meta.cityName} within ${value.meta.radiusKm} km.`,
+                          ),
+                          h.button.on("click", ListMessage.ResetFilters()).children("Reset filters"),
+                        ),
                 )
               : h.div.children(
                   ...groups.map((group) =>

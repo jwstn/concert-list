@@ -25,7 +25,7 @@ export class Matcher extends Context.Service<
     readonly merge: (
       artistIds: ReadonlyArray<string>,
       attractionId: string,
-    ) => Effect.Effect<ReadonlyArray<MatchDecisionView>, BadRequest>
+    ) => Effect.Effect<ReadonlyArray<MatchDecisionView>, BadRequest | NotFound>
   }
 >()("concert-list/Matcher") {
   static readonly layer = Layer.effect(
@@ -103,9 +103,13 @@ export class Matcher extends Context.Service<
       })
 
       const requireArtist = (artistId: string) =>
-        store.getDecision(artistId).pipe(
+        store.artistExists(artistId).pipe(
           Effect.orDie,
-          Effect.flatMap(() => Effect.succeed(artistId)),
+          Effect.flatMap((exists) =>
+            exists
+              ? Effect.succeed(artistId)
+              : Effect.fail(new NotFound({ message: "Unknown artist" })),
+          ),
         )
 
       const approve = (artistId: string, attractionId: string) =>

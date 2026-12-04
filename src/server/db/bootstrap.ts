@@ -1,4 +1,4 @@
-import { existsSync, mkdirSync, renameSync, statSync } from "node:fs"
+import { copyFileSync, existsSync, mkdirSync, renameSync, statSync } from "node:fs"
 import { dirname } from "node:path"
 import { DatabaseSync } from "node:sqlite"
 
@@ -22,6 +22,14 @@ export const prepareDatabase = (path: string): DatabasePreparation => {
     const row = db.prepare("PRAGMA integrity_check").get() as { integrity_check?: string } | undefined
     db.close()
     if (row?.integrity_check === "ok") {
+      const backup = `${path}.backup`
+      if (!existsSync(backup)) {
+        try {
+          copyFileSync(path, backup)
+        } catch {
+          // A backup is best-effort; never block startup on it.
+        }
+      }
       return { path, reset: false }
     }
     throw new Error(`integrity_check returned ${row?.integrity_check ?? "nothing"}`)

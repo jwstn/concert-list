@@ -62,6 +62,10 @@ export class ShowSync extends Context.Service<
           yield* store.setSyncState("shows.scanRadiusKm", String(settings.radiusKm)).pipe(Effect.orDie)
           yield* store.setSyncState("shows.partial", "0").pipe(Effect.orDie)
           yield* store.setSyncState("shows.lastError", "").pipe(Effect.orDie)
+          const rateLimit = source.rateLimitAvailable()
+          if (rateLimit !== null) {
+            yield* store.setSyncState("shows.rateLimitAvailable", String(rateLimit)).pipe(Effect.orDie)
+          }
 
           yield* matcher.matchPending
 

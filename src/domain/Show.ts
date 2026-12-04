@@ -68,6 +68,7 @@ export class StatusResponse extends Schema.Class<StatusResponse>("StatusResponse
   rateLimitAvailable: Schema.NullOr(Schema.Number),
   stale: Schema.Boolean,
   partial: Schema.Boolean,
+  lastError: Schema.NullOr(Schema.String),
   radiusKm: Schema.Number,
   cityId: Schema.String,
   cityName: Schema.String,

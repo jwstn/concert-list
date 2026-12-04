@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest"
-import { addDays, addMonths, todayInBerlin } from "./time.ts"
+import { addDays, addMonths, monthBuckets, todayInBerlin } from "./time.ts"
 
 describe("time helpers", () => {
   it("adds months across a year boundary", () => {
@@ -9,6 +9,13 @@ describe("time helpers", () => {
 
   it("adds days across a month boundary", () => {
     expect(addDays("2027-01-31", 1)).toBe("2027-02-01")
+  })
+
+  it("splits a window into calendar months", () => {
+    const buckets = monthBuckets("2026-11-15", "2027-02-10")
+    expect(buckets[0]).toEqual({ from: "2026-11-15", to: "2026-11-30" })
+    expect(buckets[1]).toEqual({ from: "2026-12-01", to: "2026-12-31" })
+    expect(buckets[buckets.length - 1]).toEqual({ from: "2027-02-01", to: "2027-02-10" })
   })
 
   it("returns a Berlin date", () => {

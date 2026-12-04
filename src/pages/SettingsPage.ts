@@ -136,7 +136,9 @@ export const SettingsPageNoDeps = Html.component({
             .on("change", ({ value }) => SettingsMessage.SelectedCity({ cityId: value }))
             .children(
               ...options.map((city) =>
-                h.option.key(city.id).attr("value", city.id).children(`${city.name}${city.country === "DE" ? "" : ` (${city.country})`}`),
+                h.option.key(city.id).attr("value", city.id).children(
+                  `${city.name}${city.region === null ? "" : `, ${city.region}`}${city.country === "DE" ? "" : ` (${city.country})`}`,
+                ),
               ),
             ),
         ),
@@ -182,6 +184,17 @@ export const SettingsPageNoDeps = Html.component({
               ),
             ),
         }),
+      ),
+      h.section.class("card").children(
+        h.h2("About"),
+        h.p.class("muted").children("Concert List 0.1.0 · Effect 4.2 · Effect UI"),
+        h.p.children(
+          h.a
+            .attr("href", "https://github.com/jwstn/concert-list/blob/main/docs/runbook.md")
+            .attr("target", "_blank")
+            .attr("rel", "noopener noreferrer")
+            .children("Runbook"),
+        ),
       ),
       h.section.class("card danger").children(
         h.h2("Local data"),

@@ -13,6 +13,7 @@ const SourceLive = Layer.succeed(
     scanArea: () => Effect.succeed([]),
     findCandidates: () => Effect.succeed([]),
     validateAttraction: () => Effect.succeed(true),
+    rateLimitAvailable: () => null,
   }),
 )
 

@@ -1,10 +1,20 @@
-import { Layer, Schema } from "effect"
+import { Effect, Layer, Schema } from "effect"
 import { AsyncResult } from "effect/reactivity"
-import { Component, Router, UiSchema } from "effect/ui"
+import { Command, Component, Router, UiSchema } from "effect/ui"
 import { Html } from "effect/ui/html"
 import { AppRoute } from "./routes.ts"
 import { Banners, Timestamps } from "./concerts/components.ts"
-import { AppSettings, ConcertsClientLayer, ListShows, ReviewQueue, StatusQuery } from "./concerts/queries.ts"
+import {
+  AppSettings,
+  ConcertsClientLayer,
+  LibraryTag,
+  ListShows,
+  ReviewQueue,
+  ReviewTag,
+  ShowsTag,
+  StatusQuery,
+} from "./concerts/queries.ts"
+import { ConcertsClient } from "./concerts/services/ConcertsClient.ts"
 import { ListPage } from "./pages/ListPage.ts"
 import { ReviewPage } from "./pages/ReviewPage.ts"
 import { SettingsPage } from "./pages/SettingsPage.ts"
@@ -12,7 +22,28 @@ import { SettingsPage } from "./pages/SettingsPage.ts"
 const AppMessage = UiSchema.TaggedEnum({
   ChangedRoute: { route: AppRoute },
   DismissedNotice: {},
+  PressedRefresh: {},
+  Refreshed: {},
+  RefreshFailed: { message: Schema.String },
 })
+
+class RefreshApp extends Command.Service<RefreshApp>()("concert-list/RefreshApp", {
+  success: AppMessage,
+  invalidates: () => [ShowsTag, LibraryTag, ReviewTag],
+}) {
+  static readonly layer = this.toLayer(
+    Effect.gen(function* () {
+      const client = yield* ConcertsClient
+      return () =>
+        client.concerts.refreshShows().pipe(
+          Effect.match({
+            onSuccess: () => AppMessage.Refreshed(),
+            onFailure: (error) => AppMessage.RefreshFailed({ message: String(error) }),
+          }),
+        )
+    }),
+  )
+}
 
 const AppNoDeps = Html.component({
   name: "App",
@@ -27,6 +58,9 @@ const AppNoDeps = Html.component({
   update: {
     ChangedRoute: ($, { route }) => $.evolve({ route }),
     DismissedNotice: ($) => $.evolve({ noticeDismissed: true }),
+    PressedRefresh: ($) => $.run(RefreshApp.make()),
+    Refreshed: ($) => $.model,
+    RefreshFailed: ($) => $.model,
   },
   subscriptions: ({ model }) => [
     Router.subscription(AppRoute, model.route, (route: AppRoute) => AppMessage.ChangedRoute({ route })),
@@ -36,6 +70,11 @@ const AppNoDeps = Html.component({
     return h.div.class("app").children(
       h.header.class("site-header").children(
         h.a.class("brand").attr("href", AppRoute.List.href()).children("Concerts"),
+        h.button
+          .class("header-refresh")
+          .disabled(h.isRunning(RefreshApp))
+          .on("click", AppMessage.PressedRefresh())
+          .children(h.isRunning(RefreshApp) ? "Refreshing…" : "Refresh"),
         h.nav.class("nav").children(
           h.a.class(model.route._tag === "List" ? "active" : "").attr("href", AppRoute.List.href()).children("List"),
           h.a.class(model.route._tag === "Review" ? "active" : "").attr("href", AppRoute.Review.href()).children(
@@ -92,6 +131,7 @@ const AppLive = Layer.mergeAll(
   StatusQuery.layer,
   ReviewQueue.layer,
   AppSettings.layer,
+  RefreshApp.layer,
 ).pipe(Layer.provideMerge(ConcertsClientLayer))
 
 export const App = AppNoDeps.pipe(Component.provide(AppLive))

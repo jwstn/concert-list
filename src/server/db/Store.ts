@@ -130,6 +130,7 @@ export class Store extends Context.Service<
       unreadable: ReadonlyArray<UnreadablePlaylistInput>,
     ) => DbEffect<void>
     readonly listArtists: DbEffect<ReadonlyArray<ArtistRecord>>
+    readonly artistExists: (artistId: string) => DbEffect<boolean>
     readonly listArtistsWithoutDecision: DbEffect<ReadonlyArray<ArtistRecord>>
     readonly listUnreadable: DbEffect<ReadonlyArray<{ id: string; name: string }>>
     readonly countArtists: DbEffect<number>
@@ -248,6 +249,13 @@ export class Store extends Context.Service<
                   (id, name, owner_name, snapshot_id, seen_at)
                 VALUES (${playlist.id}, ${playlist.name}, ${playlist.ownerName}, ${playlist.snapshotId}, ${now})`
             }
+
+            yield* sql`DELETE FROM spotify_artists
+              WHERE last_seen_at < ${now}
+                AND NOT EXISTS (
+                  SELECT 1 FROM match_decisions d
+                  WHERE d.spotify_artist_id = spotify_artists.id AND d.decided_by = 'user'
+                )`
           }),
         )
       })
@@ -267,6 +275,12 @@ export class Store extends Context.Service<
         }
         return map
       })
+
+      const artistExists = (artistId: string) =>
+        Effect.map(
+          sql<{ ok: number }>`SELECT 1 AS ok FROM spotify_artists WHERE id = ${artistId}`,
+          (rows) => rows.length > 0,
+        )
 
       const listArtists = Effect.gen(function* () {
         const rows = yield* sql<{ id: string; name: string; normalized_name: string }>`
@@ -539,6 +553,7 @@ export class Store extends Context.Service<
         setSyncState,
         syncLibrary,
         listArtists,
+        artistExists,
         listArtistsWithoutDecision,
         listUnreadable,
         countArtists,

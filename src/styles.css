@@ -111,6 +111,10 @@ input[type="range"] {
   gap: 6px;
 }
 
+.header-refresh {
+  margin-left: auto;
+}
+
 .nav a {
   text-decoration: none;
   color: var(--muted);
@@ -356,6 +360,29 @@ h2 {
 .badge-postponed,
 .badge-rescheduled {
   color: var(--warn);
+}
+
+.skeleton {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding: 14px;
+  margin: 8px 0;
+  border: 1px solid var(--line);
+  border-radius: var(--radius);
+  background: var(--panel);
+}
+
+.skeleton-line {
+  display: block;
+  height: 12px;
+  width: 70%;
+  border-radius: 6px;
+  background: var(--line);
+}
+
+.skeleton-line.short {
+  width: 45%;
 }
 
 .state {

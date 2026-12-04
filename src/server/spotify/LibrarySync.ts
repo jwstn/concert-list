@@ -1,4 +1,5 @@
 import { Context, Effect, Layer } from "effect"
+import { Conflict } from "../../domain/Errors.ts"
 import { Store } from "../db/Store.ts"
 import { SpotifyError } from "../errors.ts"
 import { SpotifyClient } from "./SpotifyClient.ts"
@@ -83,10 +84,13 @@ export class LibrarySync extends Context.Service<
     Effect.gen(function* () {
       const client = yield* SpotifyClient
       const store = yield* Store
+      let running = false
 
-      const sync = Effect.gen(function* () {
+      const sync = Effect.suspend<LibrarySyncResult, unknown, never>(() => {
+        if (running) return Effect.fail(new Conflict({ message: "A library sync is already running" }))
+        running = true
+        return Effect.gen(function* () {
         const me = yield* client.getJson<SpotifyUser>("/me")
-        const state = yield* store.getSyncStateAll.pipe(Effect.orDie)
         const artists = new Map<string, ArtistAccumulator>()
         const unreadable: Array<{
           id: string
@@ -94,8 +98,6 @@ export class LibrarySync extends Context.Service<
           ownerName: string | null
           snapshotId: string | null
         }> = []
-        const snapshots = new Map<string, string>()
-
         const addArtist = (artist: SpotifyArtistRef, kind: string, sourceId: string) => {
           if (artist.id === null || artist.id === "") return
           const existing = artists.get(artist.id)
@@ -145,11 +147,6 @@ export class LibrarySync extends Context.Service<
             continue
           }
 
-          if (state[`playlist.${playlist.id}.snapshot`] === playlist.snapshot_id) {
-            playlistsSkipped += 1
-            continue
-          }
-
           const readResult = yield* Effect.gen(function* () {
             for (let offset = 0; ; offset += PAGE) {
               const page = yield* client.getJson<Page<PlaylistItem>>(
@@ -175,11 +172,10 @@ export class LibrarySync extends Context.Service<
               })
               continue
             }
-            return yield* Effect.fail(readResult)
+            continue
           }
 
           playlistsRead += 1
-          snapshots.set(`playlist.${playlist.id}.snapshot`, playlist.snapshot_id)
         }
 
         for (let offset = 0; ; offset += PAGE) {
@@ -216,9 +212,6 @@ export class LibrarySync extends Context.Service<
         yield* store.syncLibrary(artistInputs, unreadable)
         const syncedAt = new Date().toISOString()
         yield* store.setSyncState("library.syncedAt", syncedAt)
-        for (const [key, value] of snapshots) {
-          yield* store.setSyncState(key, value)
-        }
 
         return {
           artists: artistInputs.length,
@@ -227,6 +220,9 @@ export class LibrarySync extends Context.Service<
           syncedAt,
           demoMode: false,
         }
+        }).pipe(Effect.ensuring(Effect.sync(() => {
+          running = false
+        })))
       })
 
       return LibrarySync.of({ sync })

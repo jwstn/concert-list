@@ -189,6 +189,7 @@ export class ShowQuery extends Context.Service<
               : Number(state["shows.rateLimitAvailable"]),
           stale: isStale(state["shows.syncedAt"] ?? null),
           partial: state["shows.partial"] === "1",
+          lastError: state["shows.lastError"] === "" ? null : state["shows.lastError"] ?? null,
           radiusKm: settings.radiusKm,
           cityId: settings.cityId,
           cityName: city.name,
