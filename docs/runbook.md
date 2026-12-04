@@ -34,7 +34,7 @@ cp .env.example .env
 | `PORT` | no | API port, default `3000` |
 | `DATABASE_PATH` | no | default `data/concert-list.sqlite` |
 | `AUTH_PATH` | no | default `data/auth.json` |
-| `DEMO_MODE` | no | `1` seeds a demo library and demo shows; requires the demo source (no Ticketmaster key) |
+| `DEMO_MODE` | no | Demo is the default when `TICKETMASTER_API_KEY` is empty. `0` disables it; `1` forces it |
 | `SERVE_STATIC` | prod | `1` serves the built `dist/` from the API process |
 
 ## 4. Run
@@ -53,6 +53,8 @@ Open the app on the **desktop** and click `Re-authorize` once. The OAuth callbac
 Sync the library from Settings, then refresh the list. If no Ticketmaster key is configured, the app uses demo data and says so in the footer.
 
 ### Demo mode without Spotify
+
+Demo mode is automatic when `TICKETMASTER_API_KEY` is empty, so `pnpm dev` is enough. To force it with a key present, or to isolate the database:
 
 ```sh
 DEMO_MODE=1 DATABASE_PATH=/tmp/concert-demo.sqlite AUTH_PATH=/tmp/concert-demo-auth.json pnpm dev
