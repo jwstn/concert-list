@@ -281,6 +281,7 @@ export const ReviewPageNoDeps = Html.component({
                   .value(model.manualAttractionId)
                   .on("input", ({ value }) => ReviewMessage.UpdatedManualId({ attractionId: value })),
                 h.button
+                  .attr("type", "button")
                   .disabled(model.manualAttractionId === "")
                   .on("click", () =>
                     ReviewMessage.PressedManual({
@@ -289,7 +290,10 @@ export const ReviewPageNoDeps = Html.component({
                     }),
                   )
                   .children("Use"),
-                h.button.on("click", () => ReviewMessage.CancelledManual()).children("Cancel"),
+                h.button
+                  .attr("type", "button")
+                  .on("click", () => ReviewMessage.CancelledManual())
+                  .children("Cancel"),
               ),
             model.selected.length > 0 &&
               h.form.class("inline-form").children(
@@ -299,6 +303,7 @@ export const ReviewPageNoDeps = Html.component({
                   .value(model.mergeAttractionId)
                   .on("input", ({ value }) => ReviewMessage.UpdatedMergeId({ attractionId: value })),
                 h.button
+                  .attr("type", "button")
                   .disabled(model.mergeAttractionId === "")
                   .on("click", () =>
                     ReviewMessage.PressedMerge({
