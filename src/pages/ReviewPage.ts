@@ -2,6 +2,7 @@ import { Effect, Layer, Schema } from "effect"
 import { AsyncResult } from "effect/reactivity"
 import { Command, Component, UiSchema } from "effect/ui"
 import { Html } from "effect/ui/html"
+import { spotifyArtistUrl } from "../domain/spotify.ts"
 import type { ReviewItem } from "../domain/Show.ts"
 import { ReviewQueue, ReviewTag, ShowsTag } from "../concerts/queries.ts"
 import { ConcertsClient } from "../concerts/services/ConcertsClient.ts"
@@ -151,7 +152,16 @@ class ApproveExact extends Command.Service<ApproveExact>()("concert-list/Approve
 const CandidateCard = (h: any, item: ReviewItem, selected: boolean) =>
   h.article.class("review-card").key(item.spotifyArtistId).children(
     h.header.class("review-head").children(
-      h.h3(item.name),
+      h.h3(
+        spotifyArtistUrl(item.spotifyArtistId) === null
+          ? item.name
+          : h.a
+              .class("artist-link")
+              .attr("href", spotifyArtistUrl(item.spotifyArtistId)!)
+              .attr("target", "_blank")
+              .attr("rel", "noopener noreferrer")
+              .children(item.name),
+      ),
       h.span.class("chips").children(
         ...item.sources.map((source) => h.span.class("chip").key(source).children(source)),
       ),

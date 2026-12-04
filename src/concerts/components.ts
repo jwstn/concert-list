@@ -1,3 +1,4 @@
+import { spotifyArtistUrl } from "../domain/spotify.ts"
 import type { Show, StatusResponse } from "../domain/Show.ts"
 
 type H = any
@@ -36,17 +37,33 @@ export const StatusBadge = (h: H, status: Show["status"]) => {
   return label === undefined ? null : h.span.class(`badge badge-${status}`).children(label)
 }
 
+const artistNode = (h: H, artist: Show["artists"][number]) => {
+  const url = spotifyArtistUrl(artist.spotifyArtistId)
+  return url === null
+    ? artist.name
+    : h.a
+        .class("artist-link")
+        .attr("href", url)
+        .attr("target", "_blank")
+        .attr("rel", "noopener noreferrer")
+        .children(artist.name)
+}
+
+const artistLine = (h: H, artists: Show["artists"]) =>
+  artists.flatMap((artist, index) => [index === 0 ? "" : ", ", artistNode(h, artist)])
+
 export const ShowRow = (h: H, show: Show) => {
-  const artists = show.isFestival
-    ? show.title
-    : show.artists.length > 0
-      ? show.artists.map((artist) => artist.name).join(", ")
-      : show.title
+  const artistContent =
+    show.artists.length === 0
+      ? show.title
+      : show.isFestival
+        ? show.title
+        : artistLine(h, show.artists)
 
   return h.li.class("show").key(show.id).children(
     h.div.class("show-line").children(
       h.span.class("show-time").children(show.localTime ?? "TBA"),
-      h.span.class("show-artist").children(artists),
+      h.span.class("show-artist").children(...(Array.isArray(artistContent) ? artistContent : [artistContent])),
       StatusBadge(h, show.status),
     ),
     h.div.class("show-meta").children(
@@ -64,7 +81,7 @@ export const ShowRow = (h: H, show: Show) => {
     ),
     show.isFestival &&
       show.artists.length > 0 &&
-      h.div.class("show-lineup").children(`Featuring ${show.artists.map((artist) => artist.name).join(", ")}`),
+      h.div.class("show-lineup").children("Featuring ", ...artistLine(h, show.artists)),
   )
 }
 
