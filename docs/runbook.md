@@ -8,6 +8,7 @@ Personal concert list for artists in your Spotify library, within a radius of a 
 - `pnpm` 11+.
 - A Spotify account.
 - A Ticketmaster Discovery API key (free). Without one the app runs in demo mode with fixture shows.
+  **Note:** Ticketmaster's developer registration form currently requires a company name, company website, and a company email address; requests from personal email addresses are rejected. The FAQ still describes the Discovery API as public, but the signup is company-gated. If you cannot register, use demo mode or add a JamBase source (see below).
 
 ## 2. Spotify app
 
@@ -89,7 +90,11 @@ On startup the database is integrity-checked. A corrupt database is renamed to `
 
 Reset everything from Settings → `Reset local data`, or delete both files and restart.
 
-## 8. Known constraints
+## 8. Alternative source: JamBase
+
+If Ticketmaster registration is not available to you, JamBase Data has a self-serve API: a 14-day trial with 1,000 calls and no credit card, then a free Developer plan (1,000 calls/month, non-commercial, 6-month future window, attribution required). The `ConcertSource` port in `src/server/source/` is designed for this adapter; it is not implemented yet.
+
+## 9. Known constraints
 
 - **Ticketmaster coverage**: it under-represents Eventim/DICE club shows. The footer says so. A `ConcertSource` port exists for a future JamBase adapter.
 - **Followed playlists**: Spotify only exposes tracks of playlists you own or collaborate on. Followed playlists are listed in a notice; create a copy in Spotify to include them.
