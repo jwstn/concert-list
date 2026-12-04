@@ -1,27 +1,30 @@
 {
   "name": "concert-list",
-  "version": "1.0.0",
-  "description": "",
-  "main": "index.js",
-  "scripts": {
-    "test": "echo \"Error: no test specified\" && exit 1"
-  },
-  "keywords": [],
-  "author": "",
-  "license": "ISC",
-  "devEngines": {
-    "packageManager": {
-      "name": "pnpm",
-      "version": "11.24.0",
-      "onFail": "download"
-    }
-  },
-  "packageManager": "pnpm@11.24.0",
+  "version": "0.1.0",
+  "private": true,
   "type": "module",
+  "packageManager": "pnpm@11.24.0",
+  "scripts": {
+    "dev": "concurrently -k -n web,api \"pnpm dev:web\" \"pnpm dev:api\"",
+    "dev:web": "vite --host",
+    "dev:api": "tsx watch src/server/server.ts",
+    "build": "tsc --noEmit && vite build",
+    "start": "node --experimental-strip-types src/server/server.ts",
+    "typecheck": "tsc --noEmit",
+    "test": "vitest --run"
+  },
   "dependencies": {
-    "effect": "^4.2.0"
+    "@effect/platform-node": "4.2.0",
+    "@effect/sql-sqlite-node": "4.2.0",
+    "effect": "4.2.0"
   },
   "devDependencies": {
-    "typescript": "^7.0.2"
+    "@effect/vitest": "4.2.0",
+    "@types/node": "^26.6.11",
+    "concurrently": "^9.2.5",
+    "tsx": "^4.23.15",
+    "typescript": "^7.0.2",
+    "vite": "^8.4.1",
+    "vitest": "^5.1.2"
   }
 }
