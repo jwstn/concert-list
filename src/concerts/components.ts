@@ -98,6 +98,13 @@ export const Banners = (h: H, status: StatusResponse, renderReviewLink: (label: 
       ),
     )
   }
+  if (status.stale) {
+    banners.push(
+      h.div.class("banner banner-warn").attr("role", "status").children(
+        "Showing cached shows. Data is more than 24 hours old — press Refresh.",
+      ),
+    )
+  }
   if (status.partial) {
     banners.push(
       h.div.class("banner banner-warn").attr("role", "status").children(

@@ -206,9 +206,21 @@ export class Store extends Context.Service<
         unreadable: ReadonlyArray<UnreadablePlaylistInput>,
       ) {
         const now = nowIso()
+        const previousRows = yield* sql<{ id: string; name: string }>`
+          SELECT id, name FROM spotify_artists`
+        const previousNames = new Map(previousRows.map((row) => [row.id, row.name]))
         yield* sql.withTransaction(
           Effect.gen(function* () {
             for (const artist of artists) {
+              const previousName = previousNames.get(artist.id)
+              if (previousName !== undefined && previousName !== artist.name) {
+                yield* sql`DELETE FROM match_candidates WHERE spotify_artist_id = ${artist.id}`
+                yield* sql`DELETE FROM match_decisions
+                  WHERE spotify_artist_id = ${artist.id} AND decided_by = 'auto'`
+                yield* sql`UPDATE match_decisions
+                  SET status = 'skipped', attraction_id = NULL, updated_at = ${now}
+                  WHERE spotify_artist_id = ${artist.id} AND decided_by = 'user'`
+              }
               const normalized = artist.name
                 .normalize("NFKD")
                 .replace(/[\u0300-\u036f]/g, "")

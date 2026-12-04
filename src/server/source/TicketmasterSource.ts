@@ -156,15 +156,19 @@ export class TicketmasterSource extends Context.Service<
       const getJson = <T>(
         path: string,
         params: Record<string, string | number>,
+        attempt = 0,
       ): Effect.Effect<T, SourceError> =>
         Effect.gen(function* () {
           const response = yield* http
             .get(`${BASE}${path}`, { urlParams: params })
             .pipe(Effect.mapError((cause) => new SourceError(`Ticketmaster request failed: ${String(cause)}`)))
           if (response.status === 429) {
+            if (attempt >= 2) {
+              return yield* Effect.fail(new SourceError("Ticketmaster rate limit persisted", 429))
+            }
             const retryAfter = Number(response.headers["retry-after"] ?? "1")
             yield* Effect.sleep(`${Math.min(Math.max(retryAfter, 1), 10) * 1000} millis`)
-            return yield* getJson<T>(path, params)
+            return yield* getJson<T>(path, params, attempt + 1)
           }
           if (response.status < 200 || response.status >= 300) {
             const text = yield* response.text.pipe(Effect.catch(() => Effect.succeed("")))
