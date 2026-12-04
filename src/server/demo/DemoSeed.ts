@@ -1,10 +1,10 @@
-import { createHash } from "node:crypto"
 import { Context, Effect, Layer } from "effect"
 import { findCity } from "../../domain/cities.ts"
 import { env } from "../config.ts"
 import { Store } from "../db/Store.ts"
 import { ConcertSource } from "../source/ConcertSource.ts"
 import { addMonths, todayInBerlin } from "../time.ts"
+import { toEventInput } from "../shows/eventInput.ts"
 
 const demoArtistName = (name: string): string =>
   name
@@ -13,9 +13,6 @@ const demoArtistName = (name: string): string =>
     .toLowerCase()
     .replace(/[^a-z0-9]+/g, "-")
     .replace(/^-|-$/g, "")
-
-const eventId = (source: string, sourceEventId: string): string =>
-  createHash("sha256").update(`${source}:${sourceEventId}`).digest("hex")
 
 const artistNames = [
   "Bicep",
@@ -97,29 +94,7 @@ export class DemoSeed extends Context.Service<
         })
         yield* store
           .upsertEvents(
-            events.map((event) => ({
-              id: eventId(source.name, event.sourceEventId),
-              source: source.name,
-              sourceEventId: event.sourceEventId,
-              title: event.title,
-              startAt: event.startAt,
-              localDate: event.localDate,
-              localTime: event.localTime,
-              timezone: event.timezone,
-              status: event.status,
-              venueName: event.venueName,
-              venueCity: event.venueCity,
-              venueCountry: event.venueCountry,
-              venueLat: event.venueLat,
-              venueLon: event.venueLon,
-              ticketUrl: event.ticketUrl,
-              isFestival: event.isFestival,
-              dedupeKey: event.dedupeKey,
-              attractions: event.attractions,
-              scanCenterLat: city.latitude,
-              scanCenterLon: city.longitude,
-              scanRadiusKm: 250,
-            })),
+            events.map((event) => toEventInput(source.name, city, 250, event)),
             { from, to, startedAt },
           )
           .pipe(Effect.orDie)

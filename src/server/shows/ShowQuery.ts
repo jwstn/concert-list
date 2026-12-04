@@ -18,6 +18,13 @@ export interface ShowQueryInput {
 
 const STALE_MS = 24 * 60 * 60 * 1000
 
+const resolveCity = (cityId: string) => findCity(cityId) ?? findCity("cologne")!
+
+const sourceNote = (demo: boolean): string =>
+  demo
+    ? "Demo data. Add a Ticketmaster API key for live shows."
+    : "Live data from Ticketmaster; some club shows may be missing."
+
 const isStale = (iso: string | null): boolean => {
   if (iso === null) return true
   const parsed = Date.parse(iso)
@@ -56,7 +63,7 @@ export class ShowQuery extends Context.Service<
       const list = (input: ShowQueryInput) =>
         Effect.gen(function* () {
           const settings = yield* store.getSettings.pipe(Effect.orDie)
-          const city = findCity(settings.cityId) ?? findCity("cologne")!
+          const city = resolveCity(settings.cityId)
           const from = input.from ?? todayInBerlin()
           const to = input.to ?? addMonths(from, input.months ?? 12)
           const maxDistance = Math.min(
@@ -153,9 +160,7 @@ export class ShowQuery extends Context.Service<
             partial: state["shows.partial"] === "1",
             radiusKm: settings.radiusKm,
             cityName: city.name,
-            sourceNote: source.demo
-              ? "Demo data. Add a Ticketmaster API key for live shows."
-              : "Live data from Ticketmaster; some club shows may be missing.",
+            sourceNote: sourceNote(source.demo),
             demoMode: source.demo,
           })
 
@@ -164,7 +169,7 @@ export class ShowQuery extends Context.Service<
 
       const status = Effect.gen(function* () {
         const settings = yield* store.getSettings.pipe(Effect.orDie)
-        const city = findCity(settings.cityId) ?? findCity("cologne")!
+        const city = resolveCity(settings.cityId)
         const state = yield* store.getSyncStateAll.pipe(Effect.orDie)
         const pendingReviews = yield* store.pendingReviewCount.pipe(Effect.orDie)
         const unmatchedArtists = yield* store.unmatchedCount.pipe(Effect.orDie)
@@ -188,9 +193,7 @@ export class ShowQuery extends Context.Service<
           cityId: settings.cityId,
           cityName: city.name,
           demoMode: source.demo,
-          sourceNote: source.demo
-            ? "Demo data. Add a Ticketmaster API key for live shows."
-            : "Live data from Ticketmaster; some club shows may be missing.",
+          sourceNote: sourceNote(source.demo),
         })
       })
 

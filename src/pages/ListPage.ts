@@ -1,4 +1,5 @@
 import { Effect, Layer, Schema } from "effect"
+import { defaultSettings } from "../domain/Settings.ts"
 import { AsyncResult } from "effect/reactivity"
 import { Command, Component, UiSchema } from "effect/ui"
 import { Html } from "effect/ui/html"
@@ -71,7 +72,7 @@ export const ListPageNoDeps = Html.component({
 }).make({
   init: () => ({
     months: 12,
-    maxDistanceKm: 100,
+    maxDistanceKm: defaultSettings().radiusKm,
     search: "",
     includeFestivals: true,
     includeCancelled: false,

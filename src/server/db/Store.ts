@@ -1,7 +1,8 @@
 import { Context, Effect, Layer } from "effect"
 import { SqlClient, SqlError } from "effect/sql"
 import { DEFAULT_CITY_ID, findCity } from "../../domain/cities.ts"
-import type { MatchStatus } from "../../domain/Show.ts"
+import { normalizeName } from "../../domain/normalize.ts"
+import type { EventStatus, MatchStatus } from "../../domain/Show.ts"
 import { Settings, defaultSettings } from "../../domain/Settings.ts"
 
 export interface ArtistSourceInput {
@@ -59,7 +60,7 @@ export interface EventInput {
   readonly localDate: string
   readonly localTime: string | null
   readonly timezone: string
-  readonly status: string
+  readonly status: EventStatus
   readonly venueName: string
   readonly venueCity: string | null
   readonly venueCountry: string | null
@@ -221,11 +222,7 @@ export class Store extends Context.Service<
                   SET status = 'skipped', attraction_id = NULL, updated_at = ${now}
                   WHERE spotify_artist_id = ${artist.id} AND decided_by = 'user'`
               }
-              const normalized = artist.name
-                .normalize("NFKD")
-                .replace(/[\u0300-\u036f]/g, "")
-                .toLowerCase()
-                .trim()
+              const normalized = normalizeName(artist.name)
               yield* sql`INSERT INTO spotify_artists
                   (id, name, normalized_name, image_url, first_seen_at, last_seen_at)
                 VALUES (${artist.id}, ${artist.name}, ${normalized}, ${artist.imageUrl}, ${now}, ${now})

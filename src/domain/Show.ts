@@ -6,9 +6,6 @@ export type MatchStatus = typeof MatchStatus.Type
 export const EventStatus = Schema.Literals(["onsale", "offsale", "cancelled", "postponed", "rescheduled", "unknown"])
 export type EventStatus = typeof EventStatus.Type
 
-export const ArtistSourceKind = Schema.Literals(["playlist", "liked", "followed"])
-export type ArtistSourceKind = typeof ArtistSourceKind.Type
-
 export class ShowArtist extends Schema.Class<ShowArtist>("ShowArtist")({
   spotifyArtistId: Schema.String,
   name: Schema.String,

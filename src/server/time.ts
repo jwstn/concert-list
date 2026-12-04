@@ -23,9 +23,3 @@ export const addDays = (dateIso: string, days: number): string => {
 
 export const daysAgoInstant = (days: number): string =>
   new Date(Date.now() - days * 86_400_000).toISOString()
-
-export const relativeMinutes = (iso: string | null): number | null => {
-  if (iso === null) return null
-  const parsed = Date.parse(iso)
-  return Number.isFinite(parsed) ? Math.floor((Date.now() - parsed) / 60_000) : null
-}

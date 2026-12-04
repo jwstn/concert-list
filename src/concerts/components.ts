@@ -24,20 +24,16 @@ export const relativeTime = (iso: string | null): string => {
   return `${Math.floor(hours / 24)}d ago`
 }
 
+const STATUS_LABELS: Partial<Record<Show["status"], string>> = {
+  cancelled: "Cancelled",
+  postponed: "Postponed",
+  rescheduled: "Rescheduled",
+  offsale: "Off sale",
+}
+
 export const StatusBadge = (h: H, status: Show["status"]) => {
-  if (status === "onsale") return null
-  const label =
-    status === "cancelled"
-      ? "Cancelled"
-      : status === "postponed"
-        ? "Postponed"
-        : status === "rescheduled"
-          ? "Rescheduled"
-          : status === "offsale"
-            ? "Off sale"
-            : null
-  if (label === null) return null
-  return h.span.class(`badge badge-${status}`).children(label)
+  const label = STATUS_LABELS[status]
+  return label === undefined ? null : h.span.class(`badge badge-${status}`).children(label)
 }
 
 export const ShowRow = (h: H, show: Show) => {

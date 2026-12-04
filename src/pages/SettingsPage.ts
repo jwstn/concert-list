@@ -3,7 +3,7 @@ import { AsyncResult } from "effect/reactivity"
 import { Command, Component, UiSchema } from "effect/ui"
 import { Html } from "effect/ui/html"
 import { searchCities } from "../domain/cities.ts"
-import { Settings } from "../domain/Settings.ts"
+import { Settings, defaultSettings } from "../domain/Settings.ts"
 import { AppSettings, LibraryTag, ReviewTag, SettingsTag, ShowsTag, StatusQuery } from "../concerts/queries.ts"
 import { ConcertsClient } from "../concerts/services/ConcertsClient.ts"
 
@@ -99,7 +99,7 @@ export const SettingsPageNoDeps = Html.component({
     status: { query: StatusQuery, args: () => ({}) },
   },
 }).make({
-  init: () => ({ cityId: "cologne", radiusKm: 100, cityQuery: "", loaded: false, error: "" }),
+  init: () => ({ ...defaultSettings(), cityQuery: "", loaded: false, error: "" }),
   update: {
     UpdatedCityQuery: ($, { query }) => $.evolve({ cityQuery: query }),
     SelectedCity: ($, { cityId }) => $.evolve({ cityId }),

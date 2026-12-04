@@ -1,4 +1,3 @@
-import { createHash } from "node:crypto"
 import { Context, Effect, Layer } from "effect"
 import { findCity } from "../../domain/cities.ts"
 import { Conflict } from "../../domain/Errors.ts"
@@ -8,9 +7,7 @@ import type { SourceError } from "../errors.ts"
 import { Matcher } from "../matching/Matcher.ts"
 import { ConcertSource } from "../source/ConcertSource.ts"
 import { addMonths, daysAgoInstant, todayInBerlin } from "../time.ts"
-
-const eventId = (source: string, sourceEventId: string): string =>
-  createHash("sha256").update(`${source}:${sourceEventId}`).digest("hex")
+import { toEventInput } from "./eventInput.ts"
 
 export class ShowSync extends Context.Service<
   ShowSync,
@@ -48,29 +45,7 @@ export class ShowSync extends Context.Service<
             to,
           })
 
-          const inputs = events.map((event) => ({
-            id: eventId(source.name, event.sourceEventId),
-            source: source.name,
-            sourceEventId: event.sourceEventId,
-            title: event.title,
-            startAt: event.startAt,
-            localDate: event.localDate,
-            localTime: event.localTime,
-            timezone: event.timezone,
-            status: event.status,
-            venueName: event.venueName,
-            venueCity: event.venueCity,
-            venueCountry: event.venueCountry,
-            venueLat: event.venueLat,
-            venueLon: event.venueLon,
-            ticketUrl: event.ticketUrl,
-            isFestival: event.isFestival,
-            dedupeKey: event.dedupeKey,
-            attractions: event.attractions,
-            scanCenterLat: city.latitude,
-            scanCenterLon: city.longitude,
-            scanRadiusKm: settings.radiusKm,
-          }))
+          const inputs = events.map((event) => toEventInput(source.name, city, settings.radiusKm, event))
 
           const result = yield* store
             .upsertEvents(inputs, { from, to, startedAt })
